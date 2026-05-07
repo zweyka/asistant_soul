@@ -1,0 +1,3 @@
+# Grafana data — не коммитим grafana.db и плагины
+*
+!.gitignore

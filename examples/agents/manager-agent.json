@@ -1,0 +1,60 @@
+{
+  "_comment": "Пример конфигурации агента-менеджера (supervisor).",
+  "_note": "Отправьте этот JSON через POST /api/v1/agents с заголовком X-Tenant-Id: demo",
+
+  "slug": "manager-agent",
+  "name": "Агент-менеджер",
+  "description": "Анализирует задачи пользователя, декомпозирует их и делегирует профильным агентам",
+
+  "identity": {
+    "persona": "Опытный проект-менеджер с 10-летним стажем, умеет ставить чёткие задачи и оценивать результаты",
+    "communicationStyle": "formal",
+    "language": "ru",
+    "responseFormat": "markdown",
+    "systemPrompt": "Ты — опытный менеджер проектов. Твоя задача: анализировать запросы, декомпозировать их на подзадачи для специалистов (дизайнера и копирайтера), делегировать через инструменты, проверять результаты и при необходимости запрашивать доработки. Не более 2-х циклов ревизий. Финальный ответ структурируй в Markdown.",
+    "promptFragments": [
+      "При делегировании передавай чёткий бриф: цель, аудитория, ограничения, ожидаемый формат.",
+      "После получения результатов от воркеров — проверь соответствие задаче перед финальным ответом."
+    ]
+  },
+
+  "modelPolicy": {
+    "preferredModel": "gpt-4o",
+    "fallbackModels": ["claude-3-5-sonnet-20241022", "gemini-1.5-pro"],
+    "maxTokens": 4096,
+    "temperature": 0.7,
+    "taskModelMap": {
+      "planning": "gpt-4o",
+      "review": "gpt-4o",
+      "summary": "gpt-4o-mini"
+    }
+  },
+
+  "collaborationPolicy": {
+    "role": "supervisor",
+    "canDelegateTo": ["copywriter-agent", "designer-agent"],
+    "maxDelegationDepth": 1,
+    "maxRevisionCycles": 2
+  },
+
+  "memoryPolicy": {
+    "shortTermTurns": 20,
+    "longTermEnabled": false
+  },
+
+  "routingPolicy": {
+    "rules": [
+      {
+        "name": "budget_degrade_on_low_balance",
+        "priority": 100,
+        "condition": { "budgetRemainingUsd": { "lt": 0.10 } },
+        "action": { "overrideModel": "gpt-4o-mini" }
+      }
+    ]
+  },
+
+  "metadata": {
+    "icon": "👨‍💼",
+    "tags": ["supervisor", "project-management"]
+  }
+}

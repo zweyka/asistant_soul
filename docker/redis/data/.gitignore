@@ -1,0 +1,3 @@
+# Redis data — не коммитим данные Redis (appendonly.aof, dump.rdb)
+*
+!.gitignore

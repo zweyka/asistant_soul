@@ -1,0 +1,200 @@
+### AssistantSoul API - Примеры запросов
+### Используйте расширение REST Client в VSCode/Cursor
+
+@baseUrl = http://localhost:3000/api/v1
+@tenantId = demo
+
+### ========================================
+### AGENTS
+### ========================================
+
+### Создать агента-менеджера
+POST {{baseUrl}}/agents
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+
+{
+  "slug": "manager-agent",
+  "name": "Агент-менеджер",
+  "identity": {
+    "systemPrompt": "Ты — менеджер проектов. Делегируй задачи специалистам через инструменты delegate_to_agent.",
+    "communicationStyle": "formal",
+    "language": "ru",
+    "responseFormat": "markdown"
+  },
+  "modelPolicy": {
+    "preferredModel": "gpt-4o",
+    "fallbackModels": ["claude-3-5-sonnet-20241022"],
+    "maxTokens": 4096
+  },
+  "collaborationPolicy": {
+    "role": "supervisor",
+    "canDelegateTo": ["copywriter-agent", "designer-agent"],
+    "maxRevisionCycles": 2
+  }
+}
+
+###
+
+### Создать агента-копирайтера
+POST {{baseUrl}}/agents
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+
+{
+  "slug": "copywriter-agent",
+  "name": "Агент-копирайтер",
+  "identity": {
+    "systemPrompt": "Ты — профессиональный копирайтер. Пишешь продающие тексты для digital-маркетинга.",
+    "communicationStyle": "creative",
+    "language": "ru",
+    "responseFormat": "markdown"
+  },
+  "modelPolicy": {
+    "preferredModel": "gpt-4o-mini",
+    "maxTokens": 3000,
+    "temperature": 0.8
+  },
+  "collaborationPolicy": {
+    "role": "worker",
+    "canDelegateTo": []
+  }
+}
+
+###
+
+### Список агентов
+GET {{baseUrl}}/agents
+X-Tenant-Id: {{tenantId}}
+
+### ========================================
+### TOOLS
+### ========================================
+
+### Создать delegation tool
+POST {{baseUrl}}/tools
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+
+{
+  "name": "delegate_to_agent",
+  "displayName": "Делегировать задачу агенту",
+  "description": "Делегирует подзадачу профильному агенту-специалисту",
+  "category": "delegation",
+  "sideEffectLevel": "write",
+  "executorType": "local",
+  "executorConfig": { "handlerClass": "delegate_to_agent" },
+  "timeoutMs": 120000,
+  "inputSchema": {
+    "type": "object",
+    "required": ["targetAgentSlug", "goal"],
+    "properties": {
+      "targetAgentSlug": { "type": "string" },
+      "goal": { "type": "string" },
+      "context": { "type": "object" }
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "result": { "type": "string" }
+    }
+  }
+}
+
+### ========================================
+### RUNTIME — запуск агентов
+### ========================================
+
+### Начать диалог с менеджером
+POST {{baseUrl}}/runtime/start
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+
+{
+  "agentSlug": "manager-agent",
+  "message": "Мне нужен лендинг для нового SaaS продукта — планировщика задач для фрилансеров. Целевая аудитория: фрилансеры 25-40 лет. Подготовь текст и концепцию дизайна.",
+  "userId": "user_123"
+}
+
+###
+
+### Продолжить диалог (замените conversationId)
+POST {{baseUrl}}/runtime/conversations/CONVERSATION_ID/messages
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+
+{
+  "message": "Сделай текст более эмоциональным и добавь секцию с отзывами"
+}
+
+### ========================================
+### ИСТОРИЯ
+### ========================================
+
+### Список диалогов
+GET {{baseUrl}}/conversations
+X-Tenant-Id: {{tenantId}}
+
+###
+
+### Сообщения диалога (включая внутренние)
+GET {{baseUrl}}/conversations/CONVERSATION_ID/messages?includeInternal=true
+X-Tenant-Id: {{tenantId}}
+
+###
+
+### Запуски агентов в диалоге
+GET {{baseUrl}}/conversations/CONVERSATION_ID/runs
+X-Tenant-Id: {{tenantId}}
+
+### ========================================
+### БЮДЖЕТ
+### ========================================
+
+### Расход бюджета тенанта
+GET {{baseUrl}}/budget/usage
+X-Tenant-Id: {{tenantId}}
+
+### ========================================
+### ЗНАНИЯ
+### ========================================
+
+### Создать источник знаний
+POST {{baseUrl}}/knowledge/sources
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+
+{
+  "name": "Brand Guidelines",
+  "description": "Гайдлайны бренда",
+  "sourceType": "text",
+  "sourceConfig": {},
+  "indexingConfig": {
+    "chunkSize": 500,
+    "chunkOverlap": 50
+  }
+}
+
+###
+
+### Проиндексировать текст (замените SOURCE_ID)
+POST {{baseUrl}}/knowledge/sources/SOURCE_ID/index
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+
+{
+  "text": "Наш бренд — современный и минималистичный. Основные цвета: синий (#2563EB) и белый (#FFFFFF). Шрифт: Inter. Tone of voice: профессиональный, но дружелюбный. Целевая аудитория: молодые профессионалы 25-35 лет."
+}
+
+### ========================================
+### HEALTH & METRICS
+### ========================================
+
+### Health check
+GET {{baseUrl}}/health
+
+###
+
+### Prometheus метрики
+GET {{baseUrl}}/metrics

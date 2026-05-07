@@ -1,0 +1,33 @@
+# Prometheus конфигурация
+# Скрейпит метрики с AssistantSoul API и OTel Collector
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    service: assistant-soul
+
+scrape_configs:
+  # Метрики NestJS API (Prometheus формат)
+  - job_name: 'assistant-soul-api'
+    static_configs:
+      - targets: ['api:3000']
+    metrics_path: '/api/v1/metrics'
+    scrape_interval: 15s
+
+  # Метрики OTel Collector
+  - job_name: 'otel-collector'
+    static_configs:
+      - targets: ['otel:8888']
+    scrape_interval: 30s
+
+  # Метрики экспортированные через OTel Prometheus exporter
+  - job_name: 'otel-metrics'
+    static_configs:
+      - targets: ['otel:8889']
+    scrape_interval: 15s
+
+  # Self-monitoring Prometheus
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

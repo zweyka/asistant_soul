@@ -1,0 +1,51 @@
+# ===========================================================
+# docker/api — .gitignore
+# Правила для NestJS API сервиса
+# ===========================================================
+
+# ---- Node.js зависимости ----
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm
+.yarn-integrity
+package-lock.json.bak
+
+# ---- TypeScript / NestJS build output ----
+dist/
+build/
+*.js.map
+*.d.ts.map
+tsconfig.build.tsbuildinfo
+
+# ---- Переменные окружения (секреты!) ----
+.env
+.env.local
+.env.*.local
+# .env.example живёт в корне проекта (единый источник).
+# Для локального запуска: cp ../../.env.example .env
+
+# ---- Логи (папка logs/ существует, файлы — нет) ----
+logs/*.log
+logs/*.log.*
+logs/*.gz
+# .gitignore внутри logs/ тоже не игнорируем
+!logs/.gitignore
+
+# ---- IDE ----
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ---- Jest / Test coverage ----
+coverage/
+.nyc_output/
+
+# ---- Misc ----
+*.pid
+*.seed
+*.pid.lock

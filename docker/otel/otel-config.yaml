@@ -1,0 +1,51 @@
+# OpenTelemetry Collector конфигурация
+#
+# Принимает трейсы и метрики от NestJS API
+# и пересылает в Jaeger (трейсы) и Prometheus (метрики)
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    timeout: 1s
+    send_batch_size: 1024
+
+  # Добавляем атрибуты ресурса
+  resource:
+    attributes:
+      - key: deployment.environment
+        value: development
+        action: upsert
+
+exporters:
+  # Экспорт трейсов в Jaeger
+  otlp/jaeger:
+    endpoint: jaeger:14250
+    tls:
+      insecure: true
+
+  # Логирование для отладки (verbose в dev)
+  logging:
+    verbosity: normal
+
+  # Метрики в Prometheus (pull-based)
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    namespace: otel
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch, resource]
+      exporters: [otlp/jaeger, logging]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheus]

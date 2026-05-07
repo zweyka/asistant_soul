@@ -1,0 +1,246 @@
+version: '3.9'
+
+# ===========================================================
+# AssistantSoul — Docker Compose
+#
+# Все данные хранятся в bind-mounted папках внутри проекта:
+#
+#   docker/mysql/data/      — данные MySQL
+#   docker/redis/data/      — данные Redis (AOF + RDB)
+#   docker/prometheus/data/ — TSDB метрик Prometheus
+#   docker/grafana/data/    — БД и плагины Grafana
+#   docker/jaeger/data/     — трассы Jaeger (BadgerDB)
+#   docker/api/logs/        — логи API (error.log, combined.log)
+#
+# Это позволяет безболезненно переносить проект между серверами:
+# достаточно скопировать папку проекта целиком.
+#
+# Конфиги сервисов и код:
+#   docker/api/             — весь код NestJS API (src/, package.json, ...)
+#   docker/api/Dockerfile
+#   docker/mysql/conf/my.cnf
+#   docker/mysql/init.sql
+#   docker/redis/redis.conf
+#   docker/otel/otel-config.yaml
+#   docker/prometheus/prometheus.yml
+#   docker/grafana/provisioning/
+#   docker/grafana/dashboards/
+#
+# Запуск:        docker compose up -d
+# Только инфра:  docker compose up -d mysql redis otel jaeger prometheus grafana
+# ===========================================================
+
+services:
+  # -------------------------------------------------------
+  # NestJS API
+  # Код:        docker/api/  (src/, package.json, tsconfig, ...)
+  # Dockerfile: docker/api/Dockerfile
+  # Context:    docker/api/  — код и Dockerfile в одной папке
+  # Логи:       docker/api/logs/ (persist на хосте, в git не попадают)
+  # -------------------------------------------------------
+  api:
+    build:
+      # Context = docker/api/ — Dockerfile видит весь исходный код
+      context: ./docker/api
+      dockerfile: Dockerfile
+      target: development
+    container_name: assistant_soul_api
+    ports:
+      - "${API_PORT:-3000}:3000"
+    # .env лежит в корне проекта, рядом с docker-compose.yml
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      DB_HOST: mysql
+      REDIS_HOST: redis
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel:4318
+    volumes:
+      # Весь каталог docker/api/ → /app (hot reload работает)
+      # docker/api/logs/ автоматически доступен как /app/logs/
+      - ./docker/api:/app
+      # node_modules изолируем в анонимном volume контейнера —
+      # исключаем конфликт хостовых и контейнерных нативных бинарей
+      - /app/node_modules
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - assistant_net
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:3000/api/v1/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # -------------------------------------------------------
+  # MySQL 8.0
+  # Данные: docker/mysql/data/
+  # Конфиг: docker/mysql/conf/my.cnf
+  # Init SQL: docker/mysql/init.sql
+  # -------------------------------------------------------
+  mysql:
+    image: mysql:8.0
+    container_name: assistant_soul_mysql
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_secret}
+      MYSQL_DATABASE: ${DB_DATABASE:-assistant_soul}
+      MYSQL_USER: ${DB_USERNAME:-assistant}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-assistant_secret}
+    volumes:
+      # Данные БД — persist на хосте
+      - ./docker/mysql/data:/var/lib/mysql
+      # Кастомный конфиг MySQL
+      - ./docker/mysql/conf/my.cnf:/etc/mysql/conf.d/custom.cnf:ro
+      # Инициализационный SQL (выполняется при первом старте)
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - assistant_net
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "${DB_USERNAME:-assistant}", "-p${DB_PASSWORD:-assistant_secret}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # -------------------------------------------------------
+  # Redis 7
+  # Данные: docker/redis/data/ (appendonly.aof + dump.rdb)
+  # Конфиг: docker/redis/redis.conf
+  # -------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: assistant_soul_redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      # Данные Redis — persist на хосте
+      - ./docker/redis/data:/data
+      # Кастомный конфиг Redis
+      - ./docker/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    networks:
+      - assistant_net
+    restart: unless-stopped
+    # Запускаем с кастомным конфигом
+    command: redis-server /usr/local/etc/redis/redis.conf
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # -------------------------------------------------------
+  # OpenTelemetry Collector
+  # Конфиг: docker/otel/otel-config.yaml
+  # Принимает трейсы от API → пересылает в Jaeger
+  # -------------------------------------------------------
+  otel:
+    image: otel/opentelemetry-collector-contrib:latest
+    container_name: assistant_soul_otel
+    ports:
+      - "4317:4317" # OTLP gRPC receiver
+      - "4318:4318" # OTLP HTTP receiver
+      - "8888:8888" # OTel Collector self-metrics
+    volumes:
+      - ./docker/otel/otel-config.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      - jaeger
+    networks:
+      - assistant_net
+    restart: unless-stopped
+
+  # -------------------------------------------------------
+  # Jaeger — distributed tracing UI
+  # Данные: docker/jaeger/data/ (BadgerDB — persistent storage)
+  # UI: http://localhost:16686
+  # -------------------------------------------------------
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: assistant_soul_jaeger
+    ports:
+      - "16686:16686" # Jaeger Web UI
+      - "14268:14268" # HTTP collector
+      - "14250:14250" # gRPC collector
+    environment:
+      # Используем BadgerDB для сохранения трасс на диск
+      - SPAN_STORAGE_TYPE=badger
+      - BADGER_EPHEMERAL=false
+      - BADGER_DIRECTORY_VALUE=/badger/data
+      - BADGER_DIRECTORY_KEY=/badger/key
+      - COLLECTOR_OTLP_ENABLED=true
+    volumes:
+      # Данные трасс — persist на хосте
+      - ./docker/jaeger/data:/badger
+    networks:
+      - assistant_net
+    restart: unless-stopped
+
+  # -------------------------------------------------------
+  # Prometheus — сбор и хранение метрик
+  # Конфиг: docker/prometheus/prometheus.yml
+  # Данные: docker/prometheus/data/  (TSDB, retention 30d)
+  # UI: http://localhost:9090
+  # -------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: assistant_soul_prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      # Конфиг scrape targets
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      # TSDB данные — persist на хосте
+      - ./docker/prometheus/data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'
+      - '--web.enable-admin-api'
+    networks:
+      - assistant_net
+    restart: unless-stopped
+
+  # -------------------------------------------------------
+  # Grafana — дашборды и визуализация
+  # Конфиг/дашборды: docker/grafana/provisioning/ + dashboards/
+  # Данные (БД): docker/grafana/data/
+  # UI: http://localhost:3001  (admin / admin)
+  # -------------------------------------------------------
+  grafana:
+    image: grafana/grafana:latest
+    container_name: assistant_soul_grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SERVER_ROOT_URL=http://localhost:3001
+      # Отключаем встроенную аналитику
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+    volumes:
+      # grafana.db, sessions, плагины — persist на хосте
+      - ./docker/grafana/data:/var/lib/grafana
+      # Авто-провижининг datasources и дашбордов
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      # Файлы дашбордов
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - assistant_net
+    restart: unless-stopped
+
+# Все данные в bind mounts — named volumes не нужны
+networks:
+  assistant_net:
+    driver: bridge

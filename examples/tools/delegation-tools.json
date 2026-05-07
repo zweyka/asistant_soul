@@ -1,0 +1,86 @@
+{
+  "_comment": "Delegation tools для менеджера. Регистрируются через POST /api/v1/tools",
+
+  "tools": [
+    {
+      "name": "delegate_to_agent",
+      "displayName": "Делегировать задачу агенту",
+      "description": "Делегирует подзадачу профильному агенту-специалисту (дизайнеру, копирайтеру и т.д.). Используй когда нужно создать контент или дизайн-решение.",
+      "category": "delegation",
+      "sideEffectLevel": "write",
+      "executorType": "local",
+      "executorConfig": {
+        "handlerClass": "delegate_to_agent"
+      },
+      "timeoutMs": 120000,
+      "inputSchema": {
+        "type": "object",
+        "required": ["targetAgentSlug", "goal"],
+        "properties": {
+          "targetAgentSlug": {
+            "type": "string",
+            "description": "Slug агента-исполнителя (copywriter-agent, designer-agent)",
+            "enum": ["copywriter-agent", "designer-agent"]
+          },
+          "goal": {
+            "type": "string",
+            "description": "Чёткое описание задачи для агента"
+          },
+          "context": {
+            "type": "object",
+            "description": "Дополнительный контекст: аудитория, стиль, бренд, ограничения"
+          },
+          "expectedFormat": {
+            "type": "string",
+            "description": "Ожидаемый формат результата"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": { "type": "string" },
+          "agentSlug": { "type": "string" },
+          "runId": { "type": "string" }
+        }
+      }
+    },
+    {
+      "name": "request_revision",
+      "displayName": "Запросить доработку",
+      "description": "Запрашивает доработку или исправление результата у агента-исполнителя. Используй если результат не соответствует требованиям.",
+      "category": "delegation",
+      "sideEffectLevel": "write",
+      "executorType": "local",
+      "executorConfig": {
+        "handlerClass": "request_revision"
+      },
+      "timeoutMs": 120000,
+      "inputSchema": {
+        "type": "object",
+        "required": ["targetAgentSlug", "previousResult", "feedback"],
+        "properties": {
+          "targetAgentSlug": {
+            "type": "string",
+            "enum": ["copywriter-agent", "designer-agent"]
+          },
+          "previousResult": {
+            "type": "string",
+            "description": "Предыдущий результат агента который нужно доработать"
+          },
+          "feedback": {
+            "type": "string",
+            "description": "Конкретные замечания и требуемые изменения"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": { "type": "string" },
+          "agentSlug": { "type": "string" }
+        }
+      }
+    }
+  ]
+}

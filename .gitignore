@@ -1,0 +1,50 @@
+# ===========================================================
+# AssistantSoul — корневой .gitignore
+#
+# Структура проекта:
+#   docker/api/   — код NestJS API (свой .gitignore внутри)
+#   docker/*/     — конфиги и данные инфраструктурных сервисов
+#   examples/     — документация и примеры запросов
+#   .env          — секреты (НЕ коммитим)
+#   .env.example  — шаблон (коммитим)
+# ===========================================================
+
+# ---- Переменные окружения (секреты!) ----
+.env
+.env.local
+.env.*.local
+# .env.example НЕ игнорируем
+
+# ---- Данные Docker сервисов ----
+# Папки существуют в git (через .gitignore внутри), данные — нет
+
+docker/mysql/data/*
+!docker/mysql/data/.gitignore
+
+docker/redis/data/*
+!docker/redis/data/.gitignore
+
+docker/prometheus/data/*
+!docker/prometheus/data/.gitignore
+
+docker/grafana/data/*
+!docker/grafana/data/.gitignore
+
+docker/jaeger/data/*
+!docker/jaeger/data/.gitignore
+
+# Логи API (папка docker/api/logs/ в git, файлы — нет)
+# Обрабатывается в docker/api/.gitignore
+
+# ---- IDE ----
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ---- Misc ----
+*.pid
+*.seed
+*.pid.lock

@@ -1,0 +1,157 @@
+{
+  "title": "AssistantSoul - Overview",
+  "uid": "assistant-soul-overview",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Запуски агентов (1h)",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(increase(agent_run_total[1h]))",
+          "legendFormat": "Всего запусков"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Успешные / Упавшие запуски (1h)",
+      "type": "stat",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(increase(agent_run_total{status='completed'}[1h]))",
+          "legendFormat": "Успешных"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(increase(agent_run_total{status='failed'}[1h]))",
+          "legendFormat": "Ошибок"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Расходы LLM (USD, 1h)",
+      "type": "stat",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(increase(llm_cost_usd_total[1h]))",
+          "legendFormat": "USD за 1h"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "thresholds": {
+          "steps": [
+            { "color": "green", "value": null },
+            { "color": "yellow", "value": 1 },
+            { "color": "red", "value": 5 }
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Блокировки по бюджету",
+      "type": "stat",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(increase(budget_blocked_total[1h]))",
+          "legendFormat": "Блокировок за 1h"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Время ответа агента (p50/p95/p99)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "histogram_quantile(0.50, sum(rate(agent_run_duration_ms_bucket[5m])) by (le))",
+          "legendFormat": "p50"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "histogram_quantile(0.95, sum(rate(agent_run_duration_ms_bucket[5m])) by (le))",
+          "legendFormat": "p95"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "histogram_quantile(0.99, sum(rate(agent_run_duration_ms_bucket[5m])) by (le))",
+          "legendFormat": "p99"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Вызовы LLM по моделям",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(rate(llm_call_total[5m])) by (model)",
+          "legendFormat": "{{model}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Вызовы инструментов по типу",
+      "type": "bargauge",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(increase(tool_call_total[1h])) by (tool)",
+          "legendFormat": "{{tool}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Делегирования между агентами",
+      "type": "bargauge",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(increase(delegation_total[1h])) by (supervisor, worker)",
+          "legendFormat": "{{supervisor}} → {{worker}}"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Токены LLM (input/output)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 20, "w": 24, "h": 8 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(rate(llm_tokens_total{direction='input'}[5m])) by (model)",
+          "legendFormat": "input {{model}}"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(rate(llm_tokens_total{direction='output'}[5m])) by (model)",
+          "legendFormat": "output {{model}}"
+        }
+      ]
+    }
+  ]
+}
