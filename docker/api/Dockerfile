@@ -5,7 +5,7 @@
 # Все пути внутри — относительно docker/api/
 #
 # Stages:
-#   dependencies — npm ci (кеширование слоя зависимостей)
+#   dependencies — npm install --legacy-peer-deps (кеширование слоя зависимостей)
 #   development  — hot reload (npm run start:dev)
 #   build        — TypeScript → JS
 #   production   — минимальный runtime образ
@@ -17,9 +17,11 @@ WORKDIR /app
 # Копируем только package файлы — слой кешируется пока они не изменятся
 COPY package*.json ./
 # Production deps — для финального образа
-RUN npm ci --only=production && cp -R node_modules /app/prod_node_modules
-# Dev deps — для сборки и dev режима
-RUN npm ci
+# --omit=dev вместо устаревшего --only=production
+# --legacy-peer-deps нужен из-за конфликтов peer deps (ajv, otel)
+RUN npm install --omit=dev --legacy-peer-deps && cp -R node_modules /app/prod_node_modules
+# Все deps (включая dev) — для сборки и dev режима
+RUN npm install --legacy-peer-deps
 
 # ---- Stage 2: Development (hot reload) ----
 FROM node:20-alpine AS development
@@ -32,9 +34,10 @@ RUN mkdir -p logs
 EXPOSE 3000
 CMD ["npm", "run", "start:dev"]
 
-# ---- Stage 3: Build ----
+# ---- Stage 3: Build (TypeScript → JS) ----
 FROM node:20-alpine AS build
 WORKDIR /app
+# Переиспользуем уже установленные зависимости из stage dependencies
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

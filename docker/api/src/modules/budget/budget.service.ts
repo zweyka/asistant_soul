@@ -5,7 +5,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
-import dayjs from 'dayjs';
+import * as dayjs from 'dayjs';
 import { BudgetAccount } from './entities/budget-account.entity';
 import { BudgetLedger } from './entities/budget-ledger.entity';
 
@@ -183,7 +183,7 @@ export class BudgetService {
         await queryRunner.manager
           .createQueryBuilder()
           .update(BudgetAccount)
-          .set({ reservedUsd: () => `reserved_usd + ${estimatedCostUsd}` })
+          .set({ reservedUsd: () => `reservedUsd + ${estimatedCostUsd}` })
           .where('id = :id', { id: account.id })
           .execute();
 
@@ -222,7 +222,7 @@ export class BudgetService {
         .createQueryBuilder()
         .update(BudgetAccount)
         .set({
-          spentUsd: () => `spent_usd + ${actualCostUsd}`,
+          spentUsd: () => `spentUsd + ${actualCostUsd}`,
           // Резерв убираем отдельной release записью
         })
         .where('id = :id', { id: accountId })
@@ -252,7 +252,7 @@ export class BudgetService {
       await manager
         .createQueryBuilder()
         .update(BudgetAccount)
-        .set({ reservedUsd: () => `GREATEST(0, reserved_usd - ${reservedAmount})` })
+        .set({ reservedUsd: () => `GREATEST(0, reservedUsd - ${reservedAmount})` })
         .where('id = :id', { id: accountId })
         .execute();
 

@@ -135,7 +135,10 @@ docker compose up -d mysql redis otel jaeger prometheus grafana
 ### 4. Запускаем миграции
 
 ```bash
-# Из папки docker/api/
+# Вариант A: API запущен в Docker (основной способ)
+docker compose exec api npm run migration:run
+
+# Вариант B: локальный запуск (API вне Docker, БД в Docker)
 cd docker/api
 npm run migration:run
 ```
