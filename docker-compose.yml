@@ -11,6 +11,7 @@ version: '3.9'
 #   docker/grafana/data/    — БД и плагины Grafana
 #   docker/jaeger/data/     — трассы Jaeger (BadgerDB)
 #   docker/api/logs/        — логи API (error.log, combined.log)
+#   docker/admin/           — Next.js Admin Panel (Gravity UI)
 #
 # Это позволяет безболезненно переносить проект между серверами:
 # достаточно скопировать папку проекта целиком.
@@ -28,6 +29,8 @@ version: '3.9'
 #
 # Запуск:        docker compose up -d
 # Только инфра:  docker compose up -d mysql redis otel jaeger prometheus grafana
+# Без admin:     docker compose up -d api mysql redis otel jaeger prometheus grafana
+# Admin URL:     http://localhost:3002
 # ===========================================================
 
 services:
@@ -76,6 +79,37 @@ services:
       timeout: 10s
       retries: 5
       start_period: 30s
+
+  # -------------------------------------------------------
+  # Next.js Admin Panel
+  # Код:        docker/admin/  (src/, package.json, ...)
+  # Dockerfile: docker/admin/Dockerfile
+  # UI:         http://localhost:3002
+  # -------------------------------------------------------
+  admin:
+    build:
+      context: ./docker/admin
+      dockerfile: Dockerfile
+      target: development
+    container_name: assistant_soul_admin
+    ports:
+      - "${ADMIN_PORT:-3002}:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-3000}/api/v1
+      NEXT_PUBLIC_DEFAULT_TENANT: ${DEFAULT_TENANT:-demo}
+    volumes:
+      - ./docker/admin:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - assistant_net
+    restart: unless-stopped
 
   # -------------------------------------------------------
   # MySQL 8.0
