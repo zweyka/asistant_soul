@@ -3,6 +3,7 @@ import { DelegationService } from './delegation.service';
 import { AgentsModule } from '../agents/agents.module';
 import { RuntimeModule } from '../runtime/runtime.module';
 import { HistoryModule } from '../history/history.module';
+import { ToolsModule } from '../tools/tools.module';
 
 /**
  * DelegationModule — мультиагентное взаимодействие.
@@ -16,7 +17,7 @@ import { HistoryModule } from '../history/history.module';
  * в ToolsService при старте приложения.
  */
 @Module({
-  imports: [AgentsModule, RuntimeModule, HistoryModule],
+  imports: [AgentsModule, RuntimeModule, HistoryModule, ToolsModule],
   providers: [DelegationService],
   exports: [DelegationService],
 })

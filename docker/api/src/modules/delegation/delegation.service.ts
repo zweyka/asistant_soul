@@ -1,7 +1,8 @@
-import { Injectable, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, OnModuleInit } from '@nestjs/common';
 import { AgentsService } from '../agents/agents.service';
 import { RuntimeService } from '../runtime/runtime.service';
 import { HistoryService } from '../history/history.service';
+import { ToolsService, ToolExecutionContext } from '../tools/tools.service';
 
 export interface DelegateTaskInput {
   tenantId: string;
@@ -52,7 +53,19 @@ export class DelegationService {
     private readonly agentsService: AgentsService,
     private readonly runtimeService: RuntimeService,
     private readonly historyService: HistoryService,
+    private readonly toolsService: ToolsService,
   ) {}
+
+  onModuleInit() {
+    this.toolsService.registerLocalExecutor(
+      'delegate_to_agent',
+      async (input, ctx) => this.handleDelegateTool(input, ctx),
+    );
+    this.toolsService.registerLocalExecutor(
+      'request_revision',
+      async (input, ctx) => this.handleRevisionTool(input, ctx),
+    );
+  }
 
   /**
    * Делегирует задачу конкретному агенту-воркеру.
@@ -234,5 +247,46 @@ export class DelegationService {
     }
 
     return message;
+  }
+
+  private async handleDelegateTool(input: any, ctx: ToolExecutionContext) {
+    const managerRun = await this.historyService.getRun(ctx.runId);
+    const supervisor = await this.agentsService.findOne(ctx.tenantId, ctx.agentId);
+    const delegated = await this.delegateTask({
+      tenantId: ctx.tenantId,
+      managerRunId: ctx.runId,
+      conversationId: managerRun.conversationId,
+      supervisorAgent: { id: supervisor.id, slug: supervisor.slug },
+      targetAgentSlug: input.targetAgentSlug,
+      goal: input.goal,
+      context: input.context,
+      constraints: input.constraints,
+      expectedFormat: input.expectedFormat,
+    });
+
+    return {
+      result: delegated.result,
+      agentSlug: delegated.agentSlug,
+      runId: delegated.runId,
+    };
+  }
+
+  private async handleRevisionTool(input: any, ctx: ToolExecutionContext) {
+    const managerRun = await this.historyService.getRun(ctx.runId);
+    const result = await this.requestRevision(
+      ctx.tenantId,
+      managerRun.conversationId,
+      ctx.runId,
+      input.targetAgentSlug,
+      input.previousResult,
+      input.feedback,
+      ctx.agentId,
+    );
+
+    return {
+      result: result.result,
+      agentSlug: result.agentSlug,
+      runId: result.runId,
+    };
   }
 }

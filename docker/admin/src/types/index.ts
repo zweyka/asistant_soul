@@ -150,12 +150,14 @@ export interface KnowledgeSource {
 export interface StartRunResponse {
   conversationId: string;
   runId: string;
-  response: string;
+  reply?: string;
+  response?: string;
 }
 
 export interface SendMessageResponse {
   runId: string;
-  response: string;
+  reply?: string;
+  response?: string;
 }
 
 export interface HealthStatus {

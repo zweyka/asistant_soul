@@ -9,6 +9,7 @@ import { HistoryService } from '../history/history.service';
 import { ObservabilityService } from '../observability/observability.service';
 import { LlmMessage, calculateCost } from '../llm/dto/llm.dto';
 import { AgentDefinition } from '../agents/entities/agent-definition.entity';
+import { ToolDefinition } from '../tools/entities/tool-definition.entity';
 
 export interface RunAgentInput {
   tenantId: string;
@@ -30,6 +31,7 @@ export interface RunAgentOutput {
 }
 
 const MAX_TOOL_ITERATIONS = 10; // Предохранитель от бесконечного tool-calling цикла
+const DELEGATION_TOOL_NAMES = ['delegate_to_agent', 'request_revision'];
 
 /**
  * RuntimeService — оркестратор выполнения агентов.
@@ -177,7 +179,12 @@ export class RuntimeService {
     const history = await this.historyService.getLlmContext(input.conversationId, shortTermTurns);
 
     // Загружаем инструменты агента
-    const availableTools = await this.toolsService.findByIds(input.tenantId, agent.toolIds || []);
+    const explicitTools = await this.toolsService.findByIds(input.tenantId, agent.toolIds || []);
+    const availableTools = await this.withDelegationToolsFallback(
+      input.tenantId,
+      agent,
+      explicitTools,
+    );
 
     // Проверяем бюджет
     const estimatedCost = this.estimateCost(selectedModel, maxTokens);
@@ -403,5 +410,41 @@ export class RuntimeService {
     } catch {
       return { raw: str };
     }
+  }
+
+  /**
+   * Для supervisor-агентов подмешиваем delegation tools по именам,
+   * даже если toolIds не были заполнены вручную.
+   */
+  private async withDelegationToolsFallback(
+    tenantId: string,
+    agent: AgentDefinition,
+    explicitTools: ToolDefinition[],
+  ): Promise<ToolDefinition[]> {
+    if (agent.collaborationPolicy?.role !== 'supervisor') {
+      return explicitTools;
+    }
+
+    const missingNames = DELEGATION_TOOL_NAMES.filter(
+      (name) => !explicitTools.some((tool) => tool.name === name),
+    );
+    if (missingNames.length === 0) {
+      return explicitTools;
+    }
+
+    const allTools = await this.toolsService.findAll(tenantId);
+    const fallbackTools = allTools.filter(
+      (tool) => tool.isActive && missingNames.includes(tool.name),
+    );
+
+    if (fallbackTools.length > 0) {
+      this.logger.warn(
+        `Agent "${agent.slug}" не содержит delegation toolIds. Использован fallback по именам: ${fallbackTools
+          .map((tool) => tool.name)
+          .join(', ')}`,
+      );
+    }
+
+    return [...explicitTools, ...fallbackTools];
   }
 }

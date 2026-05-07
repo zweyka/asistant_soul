@@ -7,6 +7,11 @@ import { useRouter, useParams } from 'next/navigation';
 import { conversationsApi } from '@/lib/api';
 import type { Conversation, Message, AgentRun } from '@/types';
 
+function formatUsd(value: unknown): string {
+  const num = typeof value === 'number' ? value : Number(value ?? 0);
+  return Number.isFinite(num) ? num.toFixed(6) : '0.000000';
+}
+
 const runColumns: TableColumnConfig<AgentRun>[] = [
   {
     id: 'id',
@@ -35,7 +40,7 @@ const runColumns: TableColumnConfig<AgentRun>[] = [
     id: 'cost',
     name: 'Стоимость',
     template: (r) => (
-      <Text variant="caption-2">${(r.costUsd ?? 0).toFixed(6)}</Text>
+      <Text variant="caption-2">${formatUsd(r.costUsd)}</Text>
     ),
   },
   {

@@ -5,8 +5,8 @@ import {
   Text, Button, Label, Table, Loader, Alert, Modal, TextInput, TextArea, Select,
 } from '@gravity-ui/uikit';
 import type { TableColumnConfig } from '@gravity-ui/uikit';
-import { agentsApi } from '@/lib/api';
-import type { AgentDefinition } from '@/types';
+import { agentsApi, toolsApi } from '@/lib/api';
+import type { AgentDefinition, ToolDefinition } from '@/types';
 
 const MODELS = [
   'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo',
@@ -30,6 +30,7 @@ interface FormState {
   temperature: string;
   role: string;
   canDelegateTo: string;
+  toolIds: string;
   dailyBudgetUsd: string;
   monthlyBudgetUsd: string;
 }
@@ -38,7 +39,7 @@ const emptyForm = (): FormState => ({
   slug: '', name: '', description: '', systemPrompt: '',
   communicationStyle: 'formal', language: 'ru',
   preferredModel: 'gpt-4o', maxTokens: '4096', temperature: '0.7',
-  role: 'standalone', canDelegateTo: '', dailyBudgetUsd: '', monthlyBudgetUsd: '',
+  role: 'standalone', canDelegateTo: '', toolIds: '', dailyBudgetUsd: '', monthlyBudgetUsd: '',
 });
 
 function agentToForm(a: AgentDefinition): FormState {
@@ -54,6 +55,7 @@ function agentToForm(a: AgentDefinition): FormState {
     temperature: String(a.modelPolicy.temperature ?? 0.7),
     role: a.collaborationPolicy?.role ?? 'standalone',
     canDelegateTo: (a.collaborationPolicy?.canDelegateTo ?? []).join(', '),
+    toolIds: (a.toolIds ?? []).join(', '),
     dailyBudgetUsd: String(a.budgetPolicy?.dailyBudgetUsd ?? ''),
     monthlyBudgetUsd: String(a.budgetPolicy?.monthlyBudgetUsd ?? ''),
   };
@@ -81,11 +83,15 @@ function formToPayload(f: FormState): Partial<AgentDefinition> {
         ? f.canDelegateTo.split(',').map((s) => s.trim()).filter(Boolean)
         : [],
     },
-    budgetPolicy: {
-      dailyBudgetUsd: f.dailyBudgetUsd ? parseFloat(f.dailyBudgetUsd) : undefined,
-      monthlyBudgetUsd: f.monthlyBudgetUsd ? parseFloat(f.monthlyBudgetUsd) : undefined,
-    },
+    toolIds: f.toolIds
+      ? f.toolIds.split(',').map((s) => s.trim()).filter(Boolean)
+      : [],
   };
+}
+
+function toUpdatePayload(payload: Partial<AgentDefinition>): Partial<AgentDefinition> {
+  const { slug, ...rest } = payload;
+  return rest;
 }
 
 const columns = (
@@ -158,6 +164,7 @@ const columns = (
 
 export default function AgentsPage() {
   const [agents, setAgents] = useState<AgentDefinition[]>([]);
+  const [tools, setTools] = useState<ToolDefinition[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -173,7 +180,9 @@ export default function AgentsPage() {
     setLoading(true);
     setError(null);
     try {
-      setAgents(await agentsApi.list());
+      const [agentsData, toolsData] = await Promise.all([agentsApi.list(), toolsApi.list()]);
+      setAgents(agentsData);
+      setTools(toolsData);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Ошибка');
     } finally {
@@ -206,7 +215,7 @@ export default function AgentsPage() {
     setFormError(null);
     try {
       if (editingId) {
-        await agentsApi.update(editingId, formToPayload(form));
+        await agentsApi.update(editingId, toUpdatePayload(formToPayload(form)));
       } else {
         await agentsApi.create(formToPayload(form));
       }
@@ -273,7 +282,12 @@ export default function AgentsPage() {
           <div className="form-grid">
             <div className="form-field">
               <label>Slug *</label>
-              <TextInput value={form.slug} onUpdate={set('slug')} placeholder="my-agent" />
+              <TextInput
+                value={form.slug}
+                onUpdate={set('slug')}
+                placeholder="my-agent"
+                disabled={!!editingId}
+              />
             </div>
             <div className="form-field">
               <label>Имя *</label>
@@ -343,6 +357,17 @@ export default function AgentsPage() {
                 onUpdate={set('canDelegateTo')}
                 placeholder="copywriter-agent, designer-agent"
               />
+            </div>
+            <div className="form-field form-field--full">
+              <label>Инструменты (tool id через запятую)</label>
+              <TextInput
+                value={form.toolIds}
+                onUpdate={set('toolIds')}
+                placeholder="id1, id2"
+              />
+              <Text variant="caption-2" color="secondary">
+                Доступные инструменты: {tools.map((t) => `${t.displayName} (${t.id})`).join(', ') || 'нет'}
+              </Text>
             </div>
             <div className="form-field">
               <label>Дневной бюджет (USD)</label>

@@ -72,10 +72,10 @@ export default function ChatPage() {
       if (!activeConv) {
         const result = await runtimeApi.start(selectedAgent, text, userId);
         setActiveConv({ id: result.conversationId, agentSlug: selectedAgent });
-        response = result.response;
+        response = result.reply ?? result.response ?? '';
       } else {
         const result = await runtimeApi.send(activeConv.id, text);
-        response = result.response;
+        response = result.reply ?? result.response ?? '';
       }
 
       const assistantMsg: ChatMessage = {
