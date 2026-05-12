@@ -2,6 +2,7 @@ import { Controller, Post, Body, Param } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { RuntimeService } from './runtime.service';
 import { HistoryService } from '../history/history.service';
+import { AgentsService } from '../agents/agents.service';
 import { StartConversationDto, SendMessageDto } from './dto/runtime.dto';
 import { TenantId } from '../../common/decorators/tenant.decorator';
 
@@ -17,6 +18,7 @@ export class RuntimeController {
   constructor(
     private readonly runtimeService: RuntimeService,
     private readonly historyService: HistoryService,
+    private readonly agentsService: AgentsService,
   ) {}
 
   @Post('start')
@@ -25,11 +27,12 @@ export class RuntimeController {
     description: 'Создаёт новый диалог и запускает агента для ответа на первое сообщение',
   })
   async startConversation(@TenantId() tenantId: string, @Body() dto: StartConversationDto) {
-    // Создаём диалог
+    const agent = await this.agentsService.findBySlug(tenantId, dto.agentSlug);
     const conversation = await this.historyService.createConversation(tenantId, {
       userId: dto.userId,
-      channel: 'api',
-      metadata: dto.metadata,
+      channel: 'web',
+      primaryAgentId: agent.id,
+      metadata: { ...dto.metadata, agentSlug: dto.agentSlug },
     });
 
     // Запускаем агента

@@ -12,6 +12,7 @@ version: '3.9'
 #   docker/jaeger/data/     — трассы Jaeger (BadgerDB)
 #   docker/api/logs/        — логи API (error.log, combined.log)
 #   docker/admin/           — Next.js Admin Panel (Gravity UI)
+#   docker/website/         — Next.js публичный лендинг + чат
 #
 # Это позволяет безболезненно переносить проект между серверами:
 # достаточно скопировать папку проекта целиком.
@@ -31,6 +32,7 @@ version: '3.9'
 # Только инфра:  docker compose up -d mysql redis otel jaeger prometheus grafana
 # Без admin:     docker compose up -d api mysql redis otel jaeger prometheus grafana
 # Admin URL:     http://localhost:3002
+# Website URL:   http://localhost:3003
 # ===========================================================
 
 services:
@@ -102,6 +104,36 @@ services:
       NEXT_PUBLIC_DEFAULT_TENANT: ${DEFAULT_TENANT:-demo}
     volumes:
       - ./docker/admin:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - assistant_net
+    restart: unless-stopped
+
+  # -------------------------------------------------------
+  # Next.js публичный сайт (лендинг + чат)
+  # UI: http://localhost:3003
+  # -------------------------------------------------------
+  website:
+    build:
+      context: ./docker/website
+      dockerfile: Dockerfile
+      target: development
+    container_name: assistant_soul_website
+    ports:
+      - "${WEBSITE_PORT:-3003}:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-3000}/api/v1
+      NEXT_PUBLIC_DEFAULT_TENANT: ${DEFAULT_TENANT:-demo}
+      NEXT_PUBLIC_AGENT_SLUG: ${PUBLIC_AGENT_SLUG:-manager-agent}
+    volumes:
+      - ./docker/website:/app
       - /app/node_modules
       - /app/.next
     depends_on:
