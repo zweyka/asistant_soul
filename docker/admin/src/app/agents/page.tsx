@@ -5,8 +5,8 @@ import {
   Text, Button, Label, Table, Loader, Alert, Modal, TextInput, TextArea, Select,
 } from '@gravity-ui/uikit';
 import type { TableColumnConfig } from '@gravity-ui/uikit';
-import { agentsApi, toolsApi } from '@/lib/api';
-import type { AgentDefinition, ToolDefinition } from '@/types';
+import { agentsApi, toolsApi, knowledgeApi } from '@/lib/api';
+import type { AgentDefinition, ToolDefinition, KnowledgeSource, CollaborationPolicy } from '@/types';
 
 const MODELS = [
   'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo',
@@ -31,6 +31,9 @@ interface FormState {
   role: string;
   canDelegateTo: string;
   toolIds: string;
+  knowledgeSourceIds: string;
+  shortTermTurns: string;
+  ragTopK: string;
   dailyBudgetUsd: string;
   monthlyBudgetUsd: string;
 }
@@ -39,7 +42,9 @@ const emptyForm = (): FormState => ({
   slug: '', name: '', description: '', systemPrompt: '',
   communicationStyle: 'formal', language: 'ru',
   preferredModel: 'gpt-4o', maxTokens: '4096', temperature: '0.7',
-  role: 'standalone', canDelegateTo: '', toolIds: '', dailyBudgetUsd: '', monthlyBudgetUsd: '',
+  role: 'standalone', canDelegateTo: '', toolIds: '', knowledgeSourceIds: '',
+  shortTermTurns: '20', ragTopK: '',
+  dailyBudgetUsd: '', monthlyBudgetUsd: '',
 });
 
 function agentToForm(a: AgentDefinition): FormState {
@@ -56,6 +61,9 @@ function agentToForm(a: AgentDefinition): FormState {
     role: a.collaborationPolicy?.role ?? 'standalone',
     canDelegateTo: (a.collaborationPolicy?.canDelegateTo ?? []).join(', '),
     toolIds: (a.toolIds ?? []).join(', '),
+    knowledgeSourceIds: (a.knowledgeSourceIds ?? []).join(', '),
+    shortTermTurns: String(a.memoryPolicy?.shortTermTurns ?? 20),
+    ragTopK: a.memoryPolicy?.ragTopK != null ? String(a.memoryPolicy.ragTopK) : '',
     dailyBudgetUsd: String(a.budgetPolicy?.dailyBudgetUsd ?? ''),
     monthlyBudgetUsd: String(a.budgetPolicy?.monthlyBudgetUsd ?? ''),
   };
@@ -78,7 +86,7 @@ function formToPayload(f: FormState): Partial<AgentDefinition> {
       temperature: parseFloat(f.temperature) || 0.7,
     },
     collaborationPolicy: {
-      role: f.role as AgentDefinition['collaborationPolicy']['role'],
+      role: f.role as CollaborationPolicy['role'],
       canDelegateTo: f.canDelegateTo
         ? f.canDelegateTo.split(',').map((s) => s.trim()).filter(Boolean)
         : [],
@@ -86,6 +94,13 @@ function formToPayload(f: FormState): Partial<AgentDefinition> {
     toolIds: f.toolIds
       ? f.toolIds.split(',').map((s) => s.trim()).filter(Boolean)
       : [],
+    knowledgeSourceIds: f.knowledgeSourceIds
+      ? f.knowledgeSourceIds.split(',').map((s) => s.trim()).filter(Boolean)
+      : [],
+    memoryPolicy: {
+      shortTermTurns: parseInt(f.shortTermTurns, 10) || 20,
+      ...(parseInt(f.ragTopK, 10) > 0 ? { ragTopK: parseInt(f.ragTopK, 10) } : {}),
+    },
   };
 }
 
@@ -129,6 +144,18 @@ const columns = (
     ),
   },
   {
+    id: 'knowledge',
+    name: 'Знания',
+    template: (row) => {
+      const n = row.knowledgeSourceIds?.length ?? 0;
+      return (
+        <Text variant="caption-2" color={n ? 'info' : 'secondary'}>
+          {n ? `${n} источн.` : '—'}
+        </Text>
+      );
+    },
+  },
+  {
     id: 'status',
     name: 'Статус',
     template: (row) => (
@@ -165,6 +192,7 @@ const columns = (
 export default function AgentsPage() {
   const [agents, setAgents] = useState<AgentDefinition[]>([]);
   const [tools, setTools] = useState<ToolDefinition[]>([]);
+  const [knowledgeSources, setKnowledgeSources] = useState<KnowledgeSource[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -180,9 +208,14 @@ export default function AgentsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [agentsData, toolsData] = await Promise.all([agentsApi.list(), toolsApi.list()]);
+      const [agentsData, toolsData, ksData] = await Promise.all([
+        agentsApi.list(),
+        toolsApi.list(),
+        knowledgeApi.listSources().catch(() => [] as KnowledgeSource[]),
+      ]);
       setAgents(agentsData);
       setTools(toolsData);
+      setKnowledgeSources(ksData);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Ошибка');
     } finally {
@@ -240,6 +273,16 @@ export default function AgentsPage() {
   };
 
   const set = (k: keyof FormState) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const selectedKnowledgeIdSet = () =>
+    new Set(form.knowledgeSourceIds.split(',').map((s) => s.trim()).filter(Boolean));
+
+  const toggleKnowledgeSource = (sourceId: string) => {
+    const setIds = selectedKnowledgeIdSet();
+    if (setIds.has(sourceId)) setIds.delete(sourceId);
+    else setIds.add(sourceId);
+    setForm((f) => ({ ...f, knowledgeSourceIds: Array.from(setIds).join(', ') }));
+  };
 
   return (
     <div>
@@ -368,6 +411,44 @@ export default function AgentsPage() {
               <Text variant="caption-2" color="secondary">
                 Доступные инструменты: {tools.map((t) => `${t.displayName} (${t.id})`).join(', ') || 'нет'}
               </Text>
+            </div>
+            <div className="form-field form-field--full">
+              <label>База знаний</label>
+              <Text variant="caption-2" color="secondary" style={{ marginBottom: 8 }}>
+                Выберите источники — их UUID подставятся в поле ниже. Индекс «indexed» даёт чанки для RAG.
+              </Text>
+              {knowledgeSources.length === 0 ? (
+                <Text variant="caption-2" color="hint">Нет источников — создайте в разделе «База знаний»</Text>
+              ) : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                  {knowledgeSources.map((ks) => {
+                    const on = selectedKnowledgeIdSet().has(ks.id);
+                    return (
+                      <Button
+                        key={ks.id}
+                        size="s"
+                        view={on ? 'action' : 'outlined'}
+                        onClick={() => toggleKnowledgeSource(ks.id)}
+                      >
+                        {ks.name}
+                      </Button>
+                    );
+                  })}
+                </div>
+              )}
+              <TextInput
+                value={form.knowledgeSourceIds}
+                onUpdate={set('knowledgeSourceIds')}
+                placeholder="uuid источников через запятую"
+              />
+            </div>
+            <div className="form-field">
+              <label>История (сообщений в контексте)</label>
+              <TextInput value={form.shortTermTurns} onUpdate={set('shortTermTurns')} type="number" />
+            </div>
+            <div className="form-field">
+              <label>RAG: чанков из знаний (пусто = 8)</label>
+              <TextInput value={form.ragTopK} onUpdate={set('ragTopK')} type="number" placeholder="8" />
             </div>
             <div className="form-field">
               <label>Дневной бюджет (USD)</label>

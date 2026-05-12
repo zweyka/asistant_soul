@@ -8,6 +8,7 @@ import { PolicyModule } from '../policy/policy.module';
 import { BudgetModule } from '../budget/budget.module';
 import { HistoryModule } from '../history/history.module';
 import { ObservabilityModule } from '../observability/observability.module';
+import { KnowledgeModule } from '../knowledge/knowledge.module';
 
 /**
  * RuntimeModule — оркестратор выполнения агентов.
@@ -22,6 +23,7 @@ import { ObservabilityModule } from '../observability/observability.module';
     BudgetModule,
     HistoryModule,
     ObservabilityModule,
+    KnowledgeModule,
   ],
   controllers: [RuntimeController],
   providers: [RuntimeService],

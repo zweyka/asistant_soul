@@ -62,6 +62,73 @@ export class KnowledgeService {
     return this.sourceRepo.save(source);
   }
 
+  async updateSource(
+    tenantId: string,
+    sourceId: string,
+    data: {
+      name?: string;
+      description?: string;
+      indexingConfig?: Record<string, any>;
+    },
+  ): Promise<KnowledgeSource | null> {
+    const source = await this.getSource(tenantId, sourceId);
+    if (!source) return null;
+
+    source.name = data.name ?? source.name;
+    source.description = data.description ?? source.description;
+    source.indexingConfig = data.indexingConfig
+      ? { ...(source.indexingConfig || {}), ...data.indexingConfig }
+      : source.indexingConfig;
+
+    return this.sourceRepo.save(source);
+  }
+
+  async removeSource(tenantId: string, sourceId: string): Promise<boolean> {
+    const result = await this.sourceRepo.softDelete({ id: sourceId, tenantId });
+    return (result.affected || 0) > 0;
+  }
+
+  async listSources(tenantId: string): Promise<KnowledgeSource[]> {
+    return this.sourceRepo.find({
+      where: { tenantId },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async getSource(tenantId: string, sourceId: string): Promise<KnowledgeSource | null> {
+    return this.sourceRepo.findOne({ where: { id: sourceId, tenantId } });
+  }
+
+  async listSourceChunks(
+    tenantId: string,
+    sourceId: string,
+    limit = 50,
+    offset = 0,
+  ): Promise<KnowledgeChunk[]> {
+    const source = await this.getSource(tenantId, sourceId);
+    if (!source) return [];
+
+    return this.chunkRepo.find({
+      where: { sourceId },
+      order: { chunkIndex: 'ASC' },
+      take: limit,
+      skip: offset,
+    });
+  }
+
+  async getSourceContent(tenantId: string, sourceId: string): Promise<string | null> {
+    const source = await this.getSource(tenantId, sourceId);
+    if (!source) return null;
+
+    const chunks = await this.chunkRepo.find({
+      where: { sourceId },
+      order: { chunkIndex: 'ASC' },
+      select: ['content'],
+    });
+
+    return chunks.map((c) => c.content).join('\n\n');
+  }
+
   async indexText(sourceId: string, text: string): Promise<void> {
     const source = await this.sourceRepo.findOneOrFail({ where: { id: sourceId } });
     await this.sourceRepo.update(sourceId, { indexingStatus: 'indexing' });
@@ -119,6 +186,7 @@ export class KnowledgeService {
       .innerJoin('knowledge_sources', 's', 's.id = c.sourceId')
       .where('c.sourceId IN (:...ids)', { ids: sourceIds })
       .andWhere('s.tenantId = :tenantId', { tenantId })
+      .andWhere('s.deletedAt IS NULL')
       .getMany();
 
     if (!chunks.length) return [];

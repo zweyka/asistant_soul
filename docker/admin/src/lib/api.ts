@@ -6,6 +6,7 @@ import type {
   AgentRun,
   BudgetUsage,
   KnowledgeSource,
+  KnowledgeChunk,
   StartRunResponse,
   SendMessageResponse,
   HealthStatus,
@@ -175,6 +176,12 @@ export const budgetApi = {
 // ─── Knowledge ──────────────────────────────────────────────────────────────
 
 export const knowledgeApi = {
+  listSources: (tenantId?: string) =>
+    request<KnowledgeSource[]>('/knowledge/sources', {}, tenantId),
+
+  getSource: (sourceId: string, tenantId?: string) =>
+    request<KnowledgeSource>(`/knowledge/sources/${sourceId}`, {}, tenantId),
+
   createSource: (data: Partial<KnowledgeSource>, tenantId?: string) =>
     request<KnowledgeSource>(
       '/knowledge/sources',
@@ -182,10 +189,34 @@ export const knowledgeApi = {
       tenantId,
     ),
 
+  updateSource: (sourceId: string, data: Partial<KnowledgeSource>, tenantId?: string) =>
+    request<KnowledgeSource>(
+      `/knowledge/sources/${sourceId}`,
+      { method: 'PUT', body: JSON.stringify(data) },
+      tenantId,
+    ),
+
+  deleteSource: (sourceId: string, tenantId?: string) =>
+    request<void>(`/knowledge/sources/${sourceId}`, { method: 'DELETE' }, tenantId),
+
   indexText: (sourceId: string, text: string, tenantId?: string) =>
     request<{ chunksCreated: number }>(
       `/knowledge/sources/${sourceId}/index`,
       { method: 'POST', body: JSON.stringify({ text }) },
+      tenantId,
+    ),
+
+  getSourceChunks: (sourceId: string, limit = 50, offset = 0, tenantId?: string) =>
+    request<KnowledgeChunk[]>(
+      `/knowledge/sources/${sourceId}/chunks?limit=${limit}&offset=${offset}`,
+      {},
+      tenantId,
+    ),
+
+  getSourceContent: (sourceId: string, tenantId?: string) =>
+    request<{ sourceId: string; content: string }>(
+      `/knowledge/sources/${sourceId}/content`,
+      {},
       tenantId,
     ),
 };

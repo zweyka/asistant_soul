@@ -7,6 +7,7 @@ import { PolicyService } from '../policy/policy.service';
 import { BudgetService } from '../budget/budget.service';
 import { HistoryService } from '../history/history.service';
 import { ObservabilityService } from '../observability/observability.service';
+import { KnowledgeService } from '../knowledge/knowledge.service';
 import { LlmMessage, calculateCost } from '../llm/dto/llm.dto';
 import { AgentDefinition } from '../agents/entities/agent-definition.entity';
 import { ToolDefinition } from '../tools/entities/tool-definition.entity';
@@ -59,6 +60,7 @@ export class RuntimeService {
     private readonly budgetService: BudgetService,
     private readonly historyService: HistoryService,
     private readonly observability: ObservabilityService,
+    private readonly knowledgeService: KnowledgeService,
   ) {}
 
   /**
@@ -178,6 +180,12 @@ export class RuntimeService {
     // Получаем историю диалога
     const history = await this.historyService.getLlmContext(input.conversationId, shortTermTurns);
 
+    const knowledgeContext = await this.fetchKnowledgeContext(
+      input.tenantId,
+      agent,
+      input.userMessage,
+    );
+
     // Загружаем инструменты агента
     const explicitTools = await this.toolsService.findByIds(input.tenantId, agent.toolIds || []);
     const availableTools = await this.withDelegationToolsFallback(
@@ -225,7 +233,7 @@ export class RuntimeService {
     const messages: LlmMessage[] = [
       {
         role: 'system',
-        content: this.buildSystemPrompt(agent, input.taskContext),
+        content: this.buildSystemPrompt(agent, input.taskContext, knowledgeContext),
       },
       ...history.map((h) => ({ role: h.role as 'user' | 'assistant', content: h.content })),
       { role: 'user', content: input.userMessage },
@@ -369,7 +377,11 @@ export class RuntimeService {
   /**
    * Строит системный промпт агента, добавляя контекст задачи если есть.
    */
-  private buildSystemPrompt(agent: AgentDefinition, taskContext?: Record<string, any>): string {
+  private buildSystemPrompt(
+    agent: AgentDefinition,
+    taskContext?: Record<string, any>,
+    knowledgeContext?: string,
+  ): string {
     const identity = agent.identity || {};
     let prompt = identity.systemPrompt || `Ты — ${agent.name}.`;
 
@@ -396,7 +408,49 @@ export class RuntimeService {
       prompt += '\n\n' + identity.promptFragments.join('\n\n');
     }
 
+    if (knowledgeContext?.trim()) {
+      prompt += `\n\n${knowledgeContext.trim()}`;
+    }
+
     return prompt;
+  }
+
+  /**
+   * RAG: подтягивает релевантные чанки из источников, привязанных к агенту (knowledgeSourceIds).
+   */
+  private async fetchKnowledgeContext(
+    tenantId: string,
+    agent: AgentDefinition,
+    userMessage: string,
+  ): Promise<string> {
+    const ids = (agent.knowledgeSourceIds || []).filter(Boolean);
+    if (!ids.length) {
+      return '';
+    }
+
+    try {
+      const rawTopK = Number(agent.memoryPolicy?.ragTopK);
+      const topK = Number.isFinite(rawTopK) && rawTopK > 0 ? Math.min(Math.floor(rawTopK), 20) : 8;
+      const results = await this.knowledgeService.retrieve(tenantId, ids, userMessage, topK);
+      if (!results.length) {
+        return '';
+      }
+
+      const blocks = results.map(
+        (r, i) =>
+          `#### [${i + 1}] ${r.sourceName} (релевантность: ${r.relevanceScore.toFixed(4)})\n${r.content}`,
+      );
+
+      return [
+        '### Контекст из базы знаний',
+        'Ниже — фрагменты, наиболее близкие к последнему сообщению пользователя. Используй их, если они по делу; иначе отвечай без них.',
+        '',
+        ...blocks,
+      ].join('\n\n');
+    } catch (error) {
+      this.logger.warn(`RAG: не удалось получить контекст базы знаний: ${error.message}`);
+      return '';
+    }
   }
 
   private estimateCost(model: string, maxTokens: number): number {

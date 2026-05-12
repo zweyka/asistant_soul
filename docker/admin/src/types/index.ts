@@ -20,6 +20,13 @@ export interface CollaborationPolicy {
   maxRevisionCycles?: number;
 }
 
+export interface MemoryPolicy {
+  shortTermTurns?: number;
+  longTermEnabled?: boolean;
+  /** Сколько чанков подтягивать из базы знаний за один запрос (RAG), по умолчанию на бэкенде 8 */
+  ragTopK?: number;
+}
+
 export interface BudgetPolicy {
   maxCostPerRequestUsd?: number;
   dailyBudgetUsd?: number;
@@ -38,6 +45,7 @@ export interface AgentDefinition {
   toolIds?: string[];
   collaborationPolicy?: CollaborationPolicy;
   budgetPolicy?: BudgetPolicy;
+  memoryPolicy?: MemoryPolicy;
   knowledgeSourceIds?: string[];
   isActive: boolean;
   createdAt: string;
@@ -141,10 +149,19 @@ export interface KnowledgeSource {
     chunkSize?: number;
     chunkOverlap?: number;
   };
-  status: 'pending' | 'indexed' | 'error';
+  indexingStatus: 'pending' | 'indexing' | 'indexed' | 'failed' | 'outdated';
   chunkCount?: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface KnowledgeChunk {
+  id: string;
+  sourceId: string;
+  chunkIndex: number;
+  content: string;
+  tokenCount?: number;
+  createdAt: string;
 }
 
 export interface StartRunResponse {

@@ -160,9 +160,11 @@ export default function ChatPage() {
               </Text>
               <Text variant="caption-2" className="mono">{activeConv.id?.slice(0, 16) ?? '—'}…</Text>
               <br />
-              <Label theme="info" size="xs" style={{ marginTop: 6 }}>
-                {activeConv.agentSlug}
-              </Label>
+              <span style={{ display: 'inline-block', marginTop: 6 }}>
+                <Label theme="info" size="xs">
+                  {activeConv.agentSlug}
+                </Label>
+              </span>
               <br />
               <Button
                 view="flat"
