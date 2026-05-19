@@ -116,6 +116,7 @@ export class BudgetService {
     tenantId: string,
     agentId: string,
     estimatedCostUsd: number,
+    degradedModel = 'gpt-4o-mini',
   ): Promise<BudgetCheckResult> {
     const accounts = await Promise.all([
       this.getOrCreateAccount('tenant', tenantId, 'daily'),
@@ -146,7 +147,7 @@ export class BudgetService {
         return {
           allowed: true,
           reason: 'soft_limit',
-          suggestedModel: 'gpt-4o-mini',
+          suggestedModel: degradedModel,
           remainingUsd: remaining,
         };
       }

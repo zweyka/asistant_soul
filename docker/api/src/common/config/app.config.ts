@@ -27,6 +27,10 @@ export const appConfig = registerAs('app', () => ({
     // поэтому для прокси используем OpenAI-совместимый адаптер (если прокси его предоставляет)
     googleAiApiKey: process.env.GOOGLE_AI_API_KEY,
     googleAiBaseUrl: process.env.GOOGLE_AI_BASE_URL || undefined,
+
+    // --- DeepSeek (OpenAI-compatible API) ---
+    deepseekApiKey: process.env.DEEPSEEK_API_KEY,
+    deepseekBaseUrl: process.env.DEEPSEEK_BASE_URL || undefined,
   },
 
   otel: {

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { OpenAiProvider } from './providers/openai.provider';
 import { AnthropicProvider } from './providers/anthropic.provider';
 import { GoogleAiProvider } from './providers/google-ai.provider';
+import { DeepSeekProvider } from './providers/deepseek.provider';
 import {
   LlmGenerateOptions,
   LlmGenerateResult,
@@ -25,6 +26,7 @@ export class LlmService {
     private readonly openAi: OpenAiProvider,
     private readonly anthropic: AnthropicProvider,
     private readonly googleAi: GoogleAiProvider,
+    private readonly deepseek: DeepSeekProvider,
   ) {}
 
   /**
@@ -43,6 +45,9 @@ export class LlmService {
         this.logger.debug(`LLM вызов: model=${model}, messages=${options.messages.length}`);
 
         const provider = this.getProvider(model);
+        this.logger.debug(
+          `LLM провайдер: ${provider.constructor.name}, model=${model}`,
+        );
         const result = await provider.generate({ ...options, model });
 
         this.logger.debug(
@@ -83,10 +88,15 @@ export class LlmService {
     };
   }
 
-  private getProvider(model: string): OpenAiProvider | AnthropicProvider | GoogleAiProvider {
+  private getProvider(
+    model: string,
+  ): OpenAiProvider | AnthropicProvider | GoogleAiProvider | DeepSeekProvider {
     if (this.openAi.supports(model)) return this.openAi;
     if (this.anthropic.supports(model)) return this.anthropic;
     if (this.googleAi.supports(model)) return this.googleAi;
-    throw new Error(`Неизвестная LLM модель: ${model}. Поддерживаются: gpt-*, claude-*, gemini-*`);
+    if (this.deepseek.supports(model)) return this.deepseek;
+    throw new Error(
+      `Неизвестная LLM модель: ${model}. Поддерживаются: gpt-*, claude-*, gemini-*, deepseek-*`,
+    );
   }
 }

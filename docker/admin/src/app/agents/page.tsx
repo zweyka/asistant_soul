@@ -12,6 +12,7 @@ const MODELS = [
   'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo',
   'claude-3-5-sonnet-20241022', 'claude-3-haiku-20240307',
   'gemini-1.5-pro', 'gemini-1.5-flash',
+  'deepseek-chat', 'deepseek-reasoner',
 ];
 
 const ROLES = ['standalone', 'supervisor', 'worker'];

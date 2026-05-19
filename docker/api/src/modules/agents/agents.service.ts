@@ -58,7 +58,14 @@ export class AgentsService {
 
   async update(tenantId: string, id: string, dto: UpdateAgentDto): Promise<AgentDefinition> {
     const agent = await this.findOne(tenantId, id);
-    Object.assign(agent, dto);
+    const { modelPolicy, routingPolicy, ...rest } = dto;
+    if (modelPolicy) {
+      agent.modelPolicy = { ...agent.modelPolicy, ...modelPolicy };
+    }
+    if (routingPolicy) {
+      agent.routingPolicy = { ...agent.routingPolicy, ...routingPolicy };
+    }
+    Object.assign(agent, rest);
     return this.repo.save(agent);
   }
 

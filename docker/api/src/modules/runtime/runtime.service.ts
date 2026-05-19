@@ -9,6 +9,7 @@ import { HistoryService } from '../history/history.service';
 import { ObservabilityService } from '../observability/observability.service';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { LlmMessage, calculateCost } from '../llm/dto/llm.dto';
+import { resolveDegradedModel } from '../llm/model-policy.util';
 import { AgentDefinition } from '../agents/entities/agent-definition.entity';
 import { ToolDefinition } from '../tools/entities/tool-definition.entity';
 
@@ -171,7 +172,9 @@ export class RuntimeService {
     runId: string,
   ) {
     const modelPolicy = agent.modelPolicy || {};
-    let selectedModel = modelPolicy.preferredModel || 'gpt-4o-mini';
+    const preferredModel = modelPolicy.preferredModel || 'gpt-4o-mini';
+    let selectedModel = preferredModel;
+    const degradedModel = resolveDegradedModel(modelPolicy);
     const fallbackModels: string[] = modelPolicy.fallbackModels || [];
     const maxTokens = modelPolicy.maxTokens || 4096;
     const temperature = modelPolicy.temperature ?? 0.7;
@@ -200,6 +203,7 @@ export class RuntimeService {
       input.tenantId,
       agent.id,
       estimatedCost,
+      degradedModel,
     );
 
     if (!budgetCheck.allowed) {
@@ -223,7 +227,16 @@ export class RuntimeService {
     });
 
     if (policyDecision.overrideModel) {
+      this.logger.warn(
+        `Policy переопределила модель: ${preferredModel} → ${policyDecision.overrideModel} (${policyDecision.reason})`,
+      );
       selectedModel = policyDecision.overrideModel;
+    }
+
+    if (selectedModel !== preferredModel) {
+      this.logger.log(
+        `Итоговая LLM модель: ${selectedModel} (preferred: ${preferredModel}, agent=${agent.slug})`,
+      );
     }
 
     // Конвертируем tools для LLM

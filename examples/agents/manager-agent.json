@@ -48,7 +48,7 @@
         "name": "budget_degrade_on_low_balance",
         "priority": 100,
         "condition": { "budgetRemainingUsd": { "lt": 0.10 } },
-        "action": { "overrideModel": "gpt-4o-mini" }
+        "action": { "overrideModel": "deepseek-chat" }
       }
     ]
   },

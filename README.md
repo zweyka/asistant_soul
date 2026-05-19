@@ -186,6 +186,7 @@ docker compose up -d
 - **OpenAI**: GPT-4o, GPT-4o-mini, o3-mini и другие `gpt-*`
 - **Anthropic**: Claude 3.5 Sonnet/Haiku, Claude 3 Opus
 - **Google**: Gemini 1.5 Pro/Flash, Gemini 2.0 Flash
+- **DeepSeek**: deepseek-chat, deepseek-reasoner (`deepseek-*`)
 
 Автоматический fallback: если основная модель недоступна → следующая из списка.
 

@@ -53,7 +53,7 @@ Health API: `GET /api/v1/health` (используется healthcheck конт�
 - Скопировать `.env.example` → `.env` в **корне** (рядом с `docker-compose.yml`). Compose читает его для `api`, `admin`, `website`.
 - Для **локального** запуска API вне Docker с БД в Docker в README рекомендуется также `cp .env.example docker/api/.env` — `ConfigModule` в Nest ищет `.env.local` и `.env` относительно рабочей директории процесса.
 - Не коммитить `.env`, ключи LLM, пароли БД. В git остаётся только `.env.example`.
-- Ключевые группы переменных: порты, MySQL, Redis, провайдеры LLM (`OPENAI_*`, `ANTHROPIC_*`, `GOOGLE_AI_*`, опционально `*_BASE_URL` для прокси), бюджеты по умолчанию, OTel, Grafana, JWT (заготовка под будущую аутентификацию).
+- Ключевые группы переменных: порты, MySQL, Redis, провайдеры LLM (`OPENAI_*`, `ANTHROPIC_*`, `GOOGLE_AI_*`, `DEEPSEEK_*`, опционально `*_BASE_URL` для прокси), бюджеты по умолчанию, OTel, Grafana, JWT (заготовка под будущую аутентификацию).
 
 Переменные для фронтов: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_DEFAULT_TENANT`, для сайта ещё `NEXT_PUBLIC_AGENT_SLUG` / `PUBLIC_AGENT_SLUG`.
 
@@ -83,7 +83,7 @@ Health API: `GET /api/v1/health` (используется healthcheck конт�
 | Модуль | Путь | Ответственность (кратко) |
 |--------|------|---------------------------|
 | Agents | `src/modules/agents/` | Определения агентов, CRUD, загрузка по slug |
-| LLM | `src/modules/llm/` | Провайдеры OpenAI / Anthropic / Google, fallback |
+| LLM | `src/modules/llm/` | Провайдеры OpenAI / Anthropic / Google / DeepSeek, fallback |
 | Tools | `src/modules/tools/` | Реестр tools: local / http / mcp |
 | Policy | `src/modules/policy/` | Правила выбора модели и инструментов из `routingPolicy` |
 | Runtime | `src/modules/runtime/` | Оркестрация запуска: LLM ↔ tool calls (лимит итераций) |

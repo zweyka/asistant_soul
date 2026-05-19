@@ -78,6 +78,9 @@ export const MODEL_PRICING: Record<string, { inputPer1k: number; outputPer1k: nu
   'gemini-1.5-pro': { inputPer1k: 0.00125, outputPer1k: 0.005 },
   'gemini-1.5-flash': { inputPer1k: 0.000075, outputPer1k: 0.0003 },
   'gemini-2.0-flash': { inputPer1k: 0.0001, outputPer1k: 0.0004 },
+  // DeepSeek
+  'deepseek-chat': { inputPer1k: 0.00027, outputPer1k: 0.0011 },
+  'deepseek-reasoner': { inputPer1k: 0.00055, outputPer1k: 0.00219 },
 };
 
 export function calculateCost(model: string, inputTokens: number, outputTokens: number): number {

@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AgentDefinition } from '../agents/entities/agent-definition.entity';
 import { ToolDefinition } from '../tools/entities/tool-definition.entity';
+import {
+  resolveDegradedModel,
+  resolvePolicyOverrideModel,
+} from '../llm/model-policy.util';
 
 /**
  * Результат принятия решения policy engine.
@@ -77,7 +81,10 @@ export class PolicyService {
         return {
           allow: rule.action.allow !== false,
           forceTool: rule.action.forceTool,
-          overrideModel: rule.action.overrideModel,
+          overrideModel: resolvePolicyOverrideModel(
+            rule.action.overrideModel,
+            agent.modelPolicy,
+          ),
           reason: `Правило "${rule.name}"`,
           contextAdditions: rule.action.contextAdditions,
         };
@@ -88,7 +95,7 @@ export class PolicyService {
     if (budgetRemaining !== undefined && budgetRemaining < 0.05) {
       return {
         allow: true,
-        overrideModel: 'gpt-4o-mini',
+        overrideModel: resolveDegradedModel(agent.modelPolicy),
         reason: 'Автодеградация: бюджет ниже $0.05',
       };
     }
